@@ -6,7 +6,7 @@
 <title>海岸骑行 · 鹈鹕捞鱼</title>
 <style>
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#0b1026;font-family:"Segoe UI",system-ui,sans-serif}
-canvas{display:block;position:fixed;inset:0}
+canvas{display:block;position:fixed;inset:0;z-index:1}
 #hud{position:fixed;top:12px;left:14px;color:#eaf2ff;font-size:13px;line-height:1.65;text-shadow:0 1px 4px rgba(0,0,0,.85);pointer-events:none;z-index:5;font-variant-numeric:tabular-nums;white-space:pre}
 #hud b{color:#ffd479}
 #camlabel{position:fixed;top:10px;right:14px;color:#9fd7ff;font-size:12px;text-shadow:0 1px 3px #000;pointer-events:none;z-index:5}
@@ -48,7 +48,28 @@ canvas{display:block;position:fixed;inset:0}
   <p>🏆 14 个成就 · 5 种镜头 · 不操作自动驾驶追鱼</p>
   <p class="go">▸ 点击任意处出发</p>
 </div>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="importmap">{"imports":{"three":"./three.module.js"}}</script>
+<script>
+// 启动逻辑放在普通脚本里：即使 3D 模块加载失败，点击也能关闭封面
+(function(){
+  var ov=document.getElementById('overlay');
+  function start(){
+    if(window.__gameStarted)return;
+    window.__gameStarted=true;
+    ov.style.display='none';
+    if(window.__onStart)window.__onStart();
+  }
+  ov.addEventListener('click',start);
+  document.addEventListener('pointerdown',function(){start();});
+  window.addEventListener('keydown',function(e){
+    if(!window.__gameStarted&&(e.key==='Enter'||e.key===' '))start();
+  });
+  window.addEventListener('error',function(ev){
+    var h=document.getElementById('hud');
+    if(h&&!window.__gameStarted)h.textContent='加载错误: '+(ev.message||ev.type)+'（仍可点击开始）';
+  });
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
 
@@ -513,10 +534,14 @@ function adaptQ(fps){
 
 // ══════════ MAIN LOOP ══════════
 let started=false;
-document.getElementById('overlay').onclick=()=>{
-  document.getElementById('overlay').style.display='none';
+window.__onStart=()=>{
   started=true; initAudio();
 };
+// 兼容直接点击 overlay 的情况
+document.getElementById('overlay').addEventListener('click',()=>{
+  document.getElementById('overlay').style.display='none';
+  if(!started){started=true;initAudio();}
+});
 
 renderer.setAnimationLoop(()=>{
   const dt=Math.min(clock.getDelta(),.05);
